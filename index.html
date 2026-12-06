@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fraud Case Review Simulator</title>
+  <meta name="description" content="Work a queue of 60 synthetic flagged transactions like a fraud analyst: approve, decline or escalate, then see your accuracy, false-positive rate, and fraud loss prevented.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Cpath d='M16 6l8 3v6c0 5-3.4 8.6-8 11-4.6-2.4-8-6-8-11V9z' fill='none' stroke='white' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+  <script>
+    // Apply the saved/system theme before first paint to avoid a flash.
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('theme'); } catch (e) { /* storage blocked: fall through */ }
+      if (!t) t = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to main content</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M16 4l10 3.8v7.4c0 6.2-4.2 10.7-10 13.8C10.2 25.9 6 21.4 6 15.2V7.8z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M11.5 15.5l3.2 3.2 6-6.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div>
+        <h1>Case Review Simulator</h1>
+        <p class="sub">Fraud operations · <span class="pill">All data synthetic</span></p>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="tab-queue" data-view="queue" aria-selected="true" aria-controls="view-queue">Queue</button>
+      <button role="tab" id="tab-capacity" data-view="capacity" aria-selected="false" aria-controls="view-capacity">Capacity</button>
+      <button role="tab" id="tab-playbook" data-view="playbook" aria-selected="false" aria-controls="view-playbook">Playbook</button>
+    </nav>
+    <div class="top-actions">
+      <span class="progress" id="progress" aria-live="polite"></span>
+      <button class="btn primary" id="finish" type="button">Finish &amp; score</button>
+      <button class="btn icon" id="theme" type="button" aria-label="Switch to light theme" title="Toggle light / dark theme"></button>
+    </div>
+  </header>
+
+  <div id="fatal" class="banner error" role="alert" hidden></div>
+  <noscript><div class="banner error">This simulator needs JavaScript. Everything runs in your browser, nothing is sent anywhere.</div></noscript>
+
+  <main id="main" tabindex="-1">
+    <!-- QUEUE -->
+    <section id="view-queue" role="tabpanel" aria-labelledby="tab-queue">
+      <div class="queue-layout">
+        <aside class="queue" aria-label="Case queue">
+          <div class="queue-head">
+            <label for="order">Work order</label>
+            <select id="order"></select>
+            <p class="hint" id="order-hint"></p>
+            <label class="check"><input type="checkbox" id="instant"> Instant feedback after each decision</label>
+          </div>
+          <ol id="queue-list" class="queue-list"></ol>
+        </aside>
+        <article id="detail" class="detail" aria-live="polite"></article>
+      </div>
+    </section>
+
+    <!-- CAPACITY -->
+    <section id="view-capacity" role="tabpanel" aria-labelledby="tab-capacity" hidden>
+      <div class="panel">
+        <h2>Reviewer capacity simulator</h2>
+        <p class="lede">A part-time analyst cannot work every flagged case. Each hold auto-releases (the order goes through) when its timer runs out, and anything left at the end of the shift is lost too. Change the shift and the work order to see which fraud gets stopped and which slips through.</p>
+        <div class="controls">
+          <div class="control">
+            <label for="cap-cph">Review pace: <output id="cap-cph-out"></output> cases / hour</label>
+            <input id="cap-cph" type="range" min="4" max="30" step="1" value="10">
+          </div>
+          <div class="control">
+            <label for="cap-hours">Shift length: <output id="cap-hours-out"></output> hours</label>
+            <input id="cap-hours" type="range" min="1" max="8" step="0.5" value="3">
+          </div>
+          <div class="control">
+            <label for="cap-acc">Analyst accuracy: <output id="cap-acc-out"></output>%</label>
+            <input id="cap-acc" type="range" min="60" max="100" step="1" value="90">
+          </div>
+          <div class="control">
+            <label for="cap-mode">Work order</label>
+            <select id="cap-mode"></select>
+          </div>
+          <div class="control">
+            <button class="btn" id="cap-mypace" type="button" disabled>Use my pace from the queue</button>
+            <p class="hint" id="cap-mypace-hint">Make 3 or more decisions in the Queue to unlock.</p>
+          </div>
+        </div>
+      </div>
+      <div id="cap-output" aria-live="polite"></div>
+    </section>
+
+    <!-- PLAYBOOK -->
+    <section id="view-playbook" role="tabpanel" aria-labelledby="tab-playbook" hidden>
+      <div class="panel prose" id="playbook"></div>
+    </section>
+
+    <!-- RESULTS -->
+    <section id="view-results" aria-labelledby="results-title" hidden>
+      <div id="results"></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Synthetic data for demonstration only: no real customers, cards, or merchants.
+    <a href="https://github.com/BclarkCodes/fraud-case-review-simulator">Source on GitHub</a>
+  </footer>
+
+  <script>
+    // ES modules are blocked when a page is opened straight from disk (file://).
+    if (location.protocol === 'file:') {
+      var f = document.getElementById('fatal');
+      f.hidden = false;
+      f.textContent = 'This page loads ES modules, which browsers block on file://. Open the live GitHub Pages link, or run "python3 -m http.server" in this folder and visit http://localhost:8000.';
+    }
+  </script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

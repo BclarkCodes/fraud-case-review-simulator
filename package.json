@@ -1,0 +1,12 @@
+{
+  "name": "fraud-case-review-simulator",
+  "version": "1.0.0",
+  "description": "Browser-based fraud analyst case-review queue simulator (static, no build step).",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/",
+    "serve": "python3 -m http.server 8080"
+  },
+  "license": "MIT"
+}
